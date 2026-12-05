@@ -58,6 +58,8 @@ public sealed class DialogService(Window owner) : IDialogService
     public Task<bool> ConfirmAsync(string title, string message) =>
         new MessageWindow(title, message, confirm: true).ShowDialog<bool>(owner);
 
+    public Task<bool> OpenUriAsync(Uri uri) => owner.Launcher.LaunchUriAsync(uri);
+
     private static FilePickerFileType ToPickerType(FileTypeFilter filter) => new(filter.Name)
     {
         Patterns = filter.Extensions.Select(e => "*" + e).ToList(),

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PbForMac.Models;
+using Avalonia.Media;
 
 namespace PbForMac.ViewModels;
 
@@ -248,6 +249,8 @@ public sealed partial class ReportPageItem : ObservableObject
     public List<VisualDefinition> Visuals { get; set; } = [];
     public List<FilterDefinition> Filters { get; set; } = [];
     public string? Background { get; set; }
+    public MediaAsset? BackgroundImage { get; set; }
+    public Stretch BackgroundImageStretch { get; set; } = Stretch.UniformToFill;
     public double CanvasWidth { get; set; } = 1280;
     public double CanvasHeight { get; set; } = 760;
     public double GridStep { get; set; } = 10;

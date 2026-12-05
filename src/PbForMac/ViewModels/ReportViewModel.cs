@@ -73,6 +73,7 @@ public sealed partial class ReportViewModel : ViewModelBase
             new(VisualKind.Shape, "Фигура", "M4,6 H20 V18 H4 Z", AddOrChangeVisual),
             new(VisualKind.Text, "Текст", "M4,6 H20 M4,12 H16 M4,18 H18", AddOrChangeVisual),
             new(VisualKind.Button, "Кнопка", "M4,8 H20 V16 H4 Z M8,12 H16", AddOrChangeVisual),
+            new(VisualKind.Image, "Изображение / GIF", "M3,3 H21 V21 H3 Z M5,18 L10,11 L14,15 L17,10 L20,18 Z", AddOrChangeVisual),
         ];
         EnsureDefaultPage();
     }
@@ -129,6 +130,31 @@ public sealed partial class ReportViewModel : ViewModelBase
 
     [ObservableProperty]
     private string? _pageBackground;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageImageName))]
+    private MediaAsset? _pageImage;
+    [ObservableProperty] private Option<Stretch> _pageImageStretch = Labels.Find(Stretch.UniformToFill);
+    public string PageImageName => PageImage?.Name ?? "Без изображения";
+    public IReadOnlyList<Option<Stretch>> ImageStretches => Labels.ImageStretches;
+    partial void OnPageImageChanged(MediaAsset? value) { if (!_syncPage && SelectedPage is not null) SelectedPage.BackgroundImage = value; }
+    partial void OnPageImageStretchChanged(Option<Stretch> value) { if (!_syncPage && SelectedPage is not null) SelectedPage.BackgroundImageStretch = value.Value; }
+
+    private async Task<MediaAsset?> PickImageAsync()
+    {
+        var files = await _dialogs.OpenFilesAsync("Изображение или GIF", [new FileTypeFilter("Изображения и анимация", [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"])], false);
+        if (files.Count == 0) return null;
+        try { return MediaFrames.Import(files[0]); }
+        catch (Exception e) { await _dialogs.ShowMessageAsync("Не удалось открыть изображение", e.Message); return null; }
+    }
+    public async Task ChooseImageAsync(VisualViewModel visual, bool background)
+    {
+        if (await PickImageAsync() is not { } asset) return;
+        if (background) visual.VisualBackgroundImage = asset;
+        else visual.ImageAsset = asset;
+    }
+    [RelayCommand] private async Task ChoosePageImageAsync() { if (await PickImageAsync() is { } asset) PageImage = asset; }
+    [RelayCommand] private void ClearPageImage() => PageImage = null;
 
     [ObservableProperty]
     private decimal _pageWidth = 1280;
@@ -335,7 +361,7 @@ public sealed partial class ReportViewModel : ViewModelBase
     }
 
     private static bool IsDesignKind(VisualKind kind) =>
-        kind is VisualKind.Shape or VisualKind.Text or VisualKind.Button;
+        kind is VisualKind.Shape or VisualKind.Text or VisualKind.Button or VisualKind.Image;
 
     private static void ApplyDesignDefaults(VisualDefinition definition)
     {
@@ -345,6 +371,11 @@ public sealed partial class ReportViewModel : ViewModelBase
         definition.Padding = 8;
         switch (definition.Kind)
         {
+            case VisualKind.Image:
+                definition.Fill = "transparent";
+                definition.StrokeThickness = 0;
+                definition.Padding = 0;
+                break;
             case VisualKind.Shape:
                 definition.Shape = ShapeKind.Rounded;
                 definition.Fill = "#F3F2F1";
@@ -410,6 +441,7 @@ public sealed partial class ReportViewModel : ViewModelBase
         VisualKind.Table => new TableVisualViewModel(definition, this),
         VisualKind.Matrix => new MatrixVisualViewModel(definition, this),
         VisualKind.Slicer => new SlicerVisualViewModel(definition, this),
+        VisualKind.Image => new ImageVisualViewModel(definition, this),
         VisualKind.Shape or VisualKind.Text or VisualKind.Button => new DesignVisualViewModel(definition, this),
         _ => new ChartVisualViewModel(definition, this),
     };
@@ -468,6 +500,8 @@ public sealed partial class ReportViewModel : ViewModelBase
     {
         _syncPage = true;
         PageBackground = page.Background;
+        PageImage = page.BackgroundImage;
+        PageImageStretch = Labels.Find(page.BackgroundImageStretch);
         PageWidth = page.CanvasWidth <= 0 ? 1280 : (decimal)page.CanvasWidth;
         PageHeight = page.CanvasHeight <= 0 ? 760 : (decimal)page.CanvasHeight;
         GridStep = page.GridStep <= 0 ? 10 : (decimal)page.GridStep;
@@ -508,6 +542,23 @@ public sealed partial class ReportViewModel : ViewModelBase
             ApplyBookmark(item);
     }
 
+    public async Task OpenUrlAsync(string? address)
+    {
+        if (!Uri.TryCreate(address?.Trim(), UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) || string.IsNullOrEmpty(uri.Host))
+        {
+            await _dialogs.ShowMessageAsync("Открыть ссылку", "Укажите полный адрес сайта, начинающийся с http:// или https://.");
+            return;
+        }
+        try
+        {
+            var normalized = new UriBuilder(uri) { Host = uri.IdnHost }.Uri;
+            if (!await _dialogs.OpenUriAsync(normalized))
+                await _dialogs.ShowMessageAsync("Открыть ссылку", "Не удалось запустить браузер по умолчанию.");
+        }
+        catch (Exception e) { await _dialogs.ShowMessageAsync("Открыть ссылку", e.Message); }
+    }
+
     [RelayCommand]
     private void SetPageBackground(string? hex) =>
         PageBackground = string.IsNullOrWhiteSpace(hex) ? null : hex;
@@ -541,6 +592,7 @@ public sealed partial class ReportViewModel : ViewModelBase
         VisualKind.Shape => (200, 120),
         VisualKind.Text => (320, 72),
         VisualKind.Button => (180, 48),
+        VisualKind.Image => (420, 280),
         _ => (460, 300),
     };
 
@@ -566,7 +618,7 @@ public sealed partial class ReportViewModel : ViewModelBase
     /// <summary>Подбирает поля для нового визуала, чтобы он сразу что-то показывал.</summary>
     private static void AutoFill(VisualDefinition definition, DataTable? table, bool keepTable = false)
     {
-        if (table is null || definition.Kind is VisualKind.Shape or VisualKind.Text or VisualKind.Button)
+        if (table is null || definition.Kind is VisualKind.Shape or VisualKind.Text or VisualKind.Button or VisualKind.Image)
             return;
         if (!keepTable || definition.Table is null)
             definition.Table = table.TableName;
@@ -675,6 +727,8 @@ public sealed partial class ReportViewModel : ViewModelBase
             Visuals = p.Visuals.Select(CloneVisual).ToList(),
             Filters = p.Filters.Select(CloneFilter).ToList(),
             Background = p.Background,
+            BackgroundImage = p.BackgroundImage,
+            BackgroundImageStretch = p.BackgroundImageStretch,
             CanvasWidth = p.CanvasWidth,
             CanvasHeight = p.CanvasHeight,
             GridStep = p.GridStep,
@@ -723,6 +777,8 @@ public sealed partial class ReportViewModel : ViewModelBase
                 Visuals = page.Visuals.Select(CloneVisual).ToList(),
                 Filters = page.Filters.Select(CloneFilter).ToList(),
                 Background = page.Background,
+                BackgroundImage = page.BackgroundImage,
+                BackgroundImageStretch = page.BackgroundImageStretch,
                 CanvasWidth = page.CanvasWidth <= 0 ? 1280 : page.CanvasWidth,
                 CanvasHeight = page.CanvasHeight <= 0 ? 760 : page.CanvasHeight,
                 GridStep = page.GridStep <= 0 ? 10 : page.GridStep,

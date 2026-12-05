@@ -1,3 +1,5 @@
+using Avalonia.Media;
+
 namespace PbForMac.Models;
 
 public enum VisualKind
@@ -15,6 +17,7 @@ public enum VisualKind
     Shape,
     Text,
     Button,
+    Image,
 }
 
 public enum ShapeKind
@@ -39,6 +42,7 @@ public enum DesignAction
     GoToPage,
     ApplyBookmark,
     ResetSlicers,
+    OpenUrl,
 }
 
 /// <summary>Настройки визуального элемента дашборда (сохраняются в отчёте).</summary>
@@ -85,7 +89,7 @@ public sealed class VisualDefinition
     public ShapeKind Shape { get; set; } = ShapeKind.Rounded;
     public DesignAlign Align { get; set; } = DesignAlign.Left;
     public DesignAction Action { get; set; } = DesignAction.None;
-    /// <summary>Имя страницы или закладки для действия кнопки.</summary>
+    /// <summary>Имя страницы, закладки или полный HTTP(S)-адрес для действия кнопки.</summary>
     public string? ActionTarget { get; set; }
 
     /// <summary>Заливка #RRGGBB или transparent. Пусто — цвет страницы.</summary>
@@ -98,6 +102,10 @@ public sealed class VisualDefinition
     public double FontSize { get; set; } = 14;
     public bool Bold { get; set; }
     public bool ShowTitle { get; set; } = true;
+    public MediaAsset? Image { get; set; }
+    public Stretch ImageStretch { get; set; } = Stretch.Uniform;
+    public MediaAsset? BackgroundImage { get; set; }
+    public Stretch BackgroundImageStretch { get; set; } = Stretch.UniformToFill;
 
     public VisualDefinition Clone() => new()
     {
@@ -133,5 +141,9 @@ public sealed class VisualDefinition
         FontSize = FontSize,
         Bold = Bold,
         ShowTitle = ShowTitle,
+        Image = Image,
+        ImageStretch = ImageStretch,
+        BackgroundImage = BackgroundImage,
+        BackgroundImageStretch = BackgroundImageStretch,
     };
 }

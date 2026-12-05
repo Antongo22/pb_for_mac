@@ -3,6 +3,7 @@
              xmlns:vm="using:PbForMac.ViewModels"
              xmlns:vis="using:PbForMac.ViewModels.Visuals"
              xmlns:views="using:PbForMac.Views"
+             xmlns:controls="using:PbForMac.Controls"
              x:Class="PbForMac.Views.ReportView"
              x:DataType="vm:ReportViewModel"
              Focusable="True">
@@ -128,6 +129,8 @@
               Background="{Binding PageBackground, Converter={StaticResource HexBrush}, ConverterParameter=PageBrush}"
               BoxShadow="0 1 4 0 #33000000">
         <Grid>
+          <controls:MediaImage Asset="{Binding PageImage}" Stretch="{Binding PageImageStretch.Value}"
+                               IsHitTestVisible="False" />
           <ItemsControl ItemsSource="{Binding Visuals}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
@@ -210,8 +213,8 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Classes="hint" IsVisible="{Binding !HasSelection}" Text="Фигура, текст и кнопка добавляются на страницу. Остальные типы — визуалы данных." />
-          <TextBlock Classes="hint" IsVisible="{Binding HasSelection}" Text="Тип данных меняет выбранный визуал. Фигура, текст и кнопка всегда добавляются отдельно." />
+          <TextBlock Classes="hint" IsVisible="{Binding !HasSelection}" Text="Фигура, текст, кнопка и изображение добавляются на страницу. Остальные типы — визуалы данных." />
+          <TextBlock Classes="hint" IsVisible="{Binding HasSelection}" Text="Тип данных меняет выбранный визуал. Фигура, текст, кнопка и изображение всегда добавляются отдельно." />
 
           <!-- Поля выбранного визуала -->
           <ContentControl Content="{Binding SelectedVisual}" IsVisible="{Binding HasSelection}" Margin="0,12,0,0">
@@ -245,7 +248,20 @@
                     <TextBox Text="{Binding Title}" Watermark="{Binding AutoTitle}" />
                   </StackPanel>
 
-                  <StackPanel IsVisible="{Binding IsDesign}" Margin="0,4,0,0">
+                  <StackPanel IsVisible="{Binding IsImage}" Spacing="4">
+                    <TextBlock Classes="caption" Text="Имя объекта" />
+                    <TextBox Text="{Binding Title}" Watermark="{Binding AutoTitle}" />
+                    <TextBlock Classes="caption" Text="Изображение / GIF / WebP" />
+                    <TextBlock Text="{Binding ImageAssetName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ImageAssetName}" />
+                    <WrapPanel>
+                      <Button Classes="flat" Content="Выбрать файл…" Command="{Binding ChooseImageCommand}" />
+                      <Button Classes="flat" Content="Убрать" Command="{Binding ClearImageCommand}" />
+                    </WrapPanel>
+                    <ComboBox ItemsSource="{Binding ImageStretches}" SelectedItem="{Binding ImageStretch}" />
+                    <TextBlock Classes="hint" Text="Анимация проигрывается автоматически. Файл сохраняется внутри проекта." TextWrapping="Wrap" />
+                  </StackPanel>
+
+                  <StackPanel IsVisible="{Binding ShowsDesignText}" Margin="0,4,0,0">
                     <TextBlock Classes="caption" Text="Текст" />
                     <TextBox Text="{Binding Text}" AcceptsReturn="True" MinHeight="56" TextWrapping="Wrap"
                              Watermark="Подпись на фигуре, кнопке или текстовом блоке" />
@@ -259,7 +275,7 @@
                       <TextBlock Classes="caption" Text="Действие" />
                       <ComboBox ItemsSource="{Binding DesignActions}" SelectedItem="{Binding Action}" />
                       <TextBox Text="{Binding ActionTarget}" IsVisible="{Binding ShowsActionTarget}"
-                               Watermark="Имя страницы или закладки" />
+                               Watermark="{Binding ActionTargetHint}" />
                     </StackPanel>
                   </StackPanel>
 
@@ -366,6 +382,16 @@
                       <TextBox Text="{Binding Foreground}" Watermark="#201F1E" />
                     </StackPanel>
                   </Grid>
+                  <Expander Header="Фоновое изображение объекта" HorizontalAlignment="Stretch" IsVisible="{Binding !IsImage}">
+                    <StackPanel Spacing="4">
+                      <TextBlock Text="{Binding VisualBackgroundName}" TextTrimming="CharacterEllipsis" />
+                      <WrapPanel>
+                        <Button Content="Выбрать файл…" Classes="flat" Command="{Binding ChooseVisualBackgroundCommand}" />
+                        <Button Content="Убрать" Classes="flat" Command="{Binding ClearVisualBackgroundCommand}" />
+                      </WrapPanel>
+                      <ComboBox ItemsSource="{Binding ImageStretches}" SelectedItem="{Binding VisualBackgroundStretch}" />
+                    </StackPanel>
+                  </Expander>
                   <TextBlock Classes="caption" Text="Толщина обводки" />
                   <NumericUpDown Value="{Binding StrokeThickness, Converter={StaticResource DoubleDecimal}}" Minimum="0" Maximum="24" Increment="1" FormatString="0" />
                   <TextBlock Classes="caption" Text="Скругление" />
@@ -412,6 +438,16 @@
           <TextBlock Classes="paneHeader" Text="Страница" />
           <TextBlock Classes="caption" Text="Фон (#RRGGBB)" />
           <TextBox Text="{Binding PageBackground}" Watermark="цвет темы" />
+          <Expander Header="Фоновое изображение страницы" HorizontalAlignment="Stretch">
+            <StackPanel Spacing="4">
+              <TextBlock Text="{Binding PageImageName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding PageImageName}" />
+              <WrapPanel>
+                <Button Content="Выбрать файл…" Classes="flat" Command="{Binding ChoosePageImageCommand}" />
+                <Button Content="Убрать" Classes="flat" Command="{Binding ClearPageImageCommand}" />
+              </WrapPanel>
+              <ComboBox ItemsSource="{Binding ImageStretches}" SelectedItem="{Binding PageImageStretch}" />
+            </StackPanel>
+          </Expander>
           <WrapPanel Margin="0,4,0,0">
             <Button Classes="swatch" Background="#FFFFFF" Command="{Binding SetPageBackgroundCommand}" CommandParameter="#FFFFFF" />
             <Button Classes="swatch" Background="#F3F2F1" Command="{Binding SetPageBackgroundCommand}" CommandParameter="#F3F2F1" />

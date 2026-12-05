@@ -51,6 +51,10 @@ public abstract partial class VisualViewModel : ViewModelBase
         _align = Labels.Find(definition.Align);
         _action = Labels.Find(definition.Action);
         _actionTarget = definition.ActionTarget;
+        _imageAsset = definition.Image;
+        _imageStretch = Labels.Find(definition.ImageStretch);
+        _visualBackgroundImage = definition.BackgroundImage;
+        _visualBackgroundStretch = Labels.Find(definition.BackgroundImageStretch);
         UpdateFieldOptions();
         _loading = false;
     }
@@ -77,6 +81,26 @@ public abstract partial class VisualViewModel : ViewModelBase
     private bool _isBookmarkTarget;
 
     partial void OnIsVisibleChanged(bool value) => Definition.IsVisible = value;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ImageAssetName))]
+    private MediaAsset? _imageAsset;
+    [ObservableProperty] private Option<Stretch> _imageStretch = Labels.Find(Stretch.Uniform);
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisualBackgroundName))]
+    private MediaAsset? _visualBackgroundImage;
+    [ObservableProperty] private Option<Stretch> _visualBackgroundStretch = Labels.Find(Stretch.UniformToFill);
+    public string ImageAssetName => ImageAsset?.Name ?? "Файл не выбран";
+    public string VisualBackgroundName => VisualBackgroundImage?.Name ?? "Без изображения";
+    public IReadOnlyList<Option<Stretch>> ImageStretches => Labels.ImageStretches;
+    partial void OnImageAssetChanged(MediaAsset? value) { Definition.Image = value; if (!_loading) Refresh(); }
+    partial void OnImageStretchChanged(Option<Stretch> value) => Definition.ImageStretch = value.Value;
+    partial void OnVisualBackgroundImageChanged(MediaAsset? value) => Definition.BackgroundImage = value;
+    partial void OnVisualBackgroundStretchChanged(Option<Stretch> value) => Definition.BackgroundImageStretch = value.Value;
+    [RelayCommand] private Task ChooseImageAsync() => Owner.ChooseImageAsync(this, false);
+    [RelayCommand] private void ClearImage() => ImageAsset = null;
+    [RelayCommand] private Task ChooseVisualBackgroundAsync() => Owner.ChooseImageAsync(this, true);
+    [RelayCommand] private void ClearVisualBackground() => VisualBackgroundImage = null;
 
     [ObservableProperty]
     private double _x;
@@ -183,7 +207,9 @@ public abstract partial class VisualViewModel : ViewModelBase
 
     public bool HasMessage => Message is not null;
 
-    public bool IsDesign => Kind is VisualKind.Shape or VisualKind.Text or VisualKind.Button;
+    public bool IsDesign => Kind is VisualKind.Shape or VisualKind.Text or VisualKind.Button or VisualKind.Image;
+    public bool IsImage => Kind == VisualKind.Image;
+    public bool ShowsDesignText => IsDesign && !IsImage;
     public bool IsShape => Kind == VisualKind.Shape;
     public bool IsButton => Kind == VisualKind.Button;
     public bool IsTextBlock => Kind == VisualKind.Text;
@@ -191,7 +217,8 @@ public abstract partial class VisualViewModel : ViewModelBase
     public bool IsTriangle => IsShape && Shape.Value == ShapeKind.Triangle;
     public bool IsLine => IsShape && Shape.Value == ShapeKind.Line;
     public bool IsFreeform => IsEllipse || IsTriangle || IsLine;
-    public bool ShowsActionTarget => IsButton && Action.Value is DesignAction.GoToPage or DesignAction.ApplyBookmark;
+    public bool ShowsActionTarget => IsButton && Action.Value is DesignAction.GoToPage or DesignAction.ApplyBookmark or DesignAction.OpenUrl;
+    public string ActionTargetHint => Action.Value == DesignAction.OpenUrl ? "https://example.com" : "Имя страницы или закладки";
 
     public string? EffectiveFill => IsFreeform ? "transparent" : Fill;
     public double EffectiveStroke => IsFreeform ? 0 : StrokeThickness;
@@ -438,7 +465,7 @@ public abstract partial class VisualViewModel : ViewModelBase
 
     partial void OnAlignChanged(Option<DesignAlign> value) => Definition.Align = value.Value;
 
-    partial void OnActionChanged(Option<DesignAction> value) => Definition.Action = value.Value;
+    partial void OnActionChanged(Option<DesignAction> value) { Definition.Action = value.Value; OnPropertyChanged(nameof(ActionTargetHint)); }
 
     [RelayCommand]
     private void SetFill(string? hex)

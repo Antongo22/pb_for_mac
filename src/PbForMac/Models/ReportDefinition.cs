@@ -1,3 +1,5 @@
+using Avalonia.Media;
+
 namespace PbForMac.Models;
 
 /// <summary>Страница отчёта: свой набор визуалов и фильтров.</summary>
@@ -8,6 +10,8 @@ public sealed class ReportPage
     public List<FilterDefinition> Filters { get; set; } = [];
     /// <summary>Фон страницы, #RRGGBB. Пусто — цвет темы.</summary>
     public string? Background { get; set; }
+    public MediaAsset? BackgroundImage { get; set; }
+    public Stretch BackgroundImageStretch { get; set; } = Stretch.UniformToFill;
     public double CanvasWidth { get; set; } = 1280;
     public double CanvasHeight { get; set; } = 760;
     /// <summary>Шаг сетки при перетаскивании, px.</summary>
@@ -19,7 +23,7 @@ public sealed class ReportPage
 /// <summary>Файл отчёта (*.pbm): источники, шаги преобразований, визуалы и фильтры.</summary>
 public sealed class ReportDefinition
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     public int Version { get; set; } = CurrentVersion;
     public List<DataSourceDefinition> Sources { get; set; } = [];

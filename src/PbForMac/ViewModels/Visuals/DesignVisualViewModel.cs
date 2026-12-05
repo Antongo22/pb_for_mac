@@ -37,6 +37,9 @@ public sealed partial class DesignVisualViewModel : VisualViewModel
             case DesignAction.ResetSlicers:
                 Owner.ResetSlicers();
                 break;
+            case DesignAction.OpenUrl:
+                await Owner.OpenUrlAsync(ActionTarget);
+                break;
         }
     }
 }

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vis="using:PbForMac.ViewModels.Visuals"
+             xmlns:controls="using:PbForMac.Controls"
              x:Class="PbForMac.Views.VisualTileView"
              x:DataType="vis:VisualViewModel"
              Width="{Binding Width}" Height="{Binding Height}" IsVisible="{Binding IsVisible}">
@@ -11,6 +12,7 @@
           BorderThickness="{Binding EffectiveStroke, Converter={StaticResource DoubleThickness}}"
           CornerRadius="{Binding EffectiveRadius, Converter={StaticResource DoubleCorner}}">
     <Grid>
+      <controls:MediaImage Asset="{Binding VisualBackgroundImage}" Stretch="{Binding VisualBackgroundStretch.Value}" IsHitTestVisible="False" />
       <Grid RowDefinitions="Auto,*">
         <Grid x:Name="Header" ColumnDefinitions="*,Auto" Background="Transparent" Cursor="SizeAll"
               MinHeight="28" Margin="10,6,4,0" IsVisible="{Binding !IsDesign}">

@@ -1,3 +1,5 @@
+using Avalonia.Media;
+
 namespace PbForMac.Models;
 
 /// <summary>Элемент выпадающего списка: значение перечисления и его русская подпись.</summary>
@@ -85,6 +87,7 @@ public static class Labels
         new(VisualKind.Shape, "Фигура"),
         new(VisualKind.Text, "Текст"),
         new(VisualKind.Button, "Кнопка"),
+        new(VisualKind.Image, "Изображение / GIF"),
     ];
 
     public static readonly IReadOnlyList<Option<ShapeKind>> Shapes =
@@ -109,6 +112,14 @@ public static class Labels
         new(DesignAction.GoToPage, "Перейти на страницу"),
         new(DesignAction.ApplyBookmark, "Применить закладку"),
         new(DesignAction.ResetSlicers, "Сбросить срезы"),
+        new(DesignAction.OpenUrl, "Открыть ссылку"),
+    ];
+
+    public static readonly IReadOnlyList<Option<Stretch>> ImageStretches =
+    [
+        new(Stretch.Uniform, "Вписать целиком"),
+        new(Stretch.UniformToFill, "Заполнить с обрезкой"),
+        new(Stretch.Fill, "Растянуть"),
     ];
 
     public static string Of<T>(T value) where T : struct, Enum => Find(value).Label;
@@ -128,6 +139,7 @@ public static class Labels
             ShapeKind => (IEnumerable<Option<T>>)Shapes,
             DesignAlign => (IEnumerable<Option<T>>)Alignments,
             DesignAction => (IEnumerable<Option<T>>)DesignActions,
+            Stretch => (IEnumerable<Option<T>>)ImageStretches,
             _ => [],
         };
         return list.FirstOrDefault(o => EqualityComparer<T>.Default.Equals(o.Value, value))
