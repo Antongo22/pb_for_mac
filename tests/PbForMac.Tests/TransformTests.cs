@@ -563,7 +563,7 @@ public class TransformTests
             }
             """;
         var restored = ReportSerializer.Deserialize(json);
-        Assert.Equal(2, restored.Version);
+        Assert.Equal(ReportDefinition.CurrentVersion, restored.Version);
         Assert.Single(restored.Pages);
         Assert.Equal("Страница 1", restored.Pages[0].Name);
         Assert.Equal(VisualKind.Card, restored.Pages[0].Visuals[0].Kind);

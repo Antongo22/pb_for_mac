@@ -107,6 +107,10 @@ public sealed partial class ReportViewModel : ViewModelBase
     public bool HasFilters => Filters.Count > 0;
     public bool CanDeletePage => Pages.Count > 1;
     public bool HasBookmarks => Bookmarks.Count > 0;
+    [ObservableProperty] private bool _bookmarkCaptureData = true;
+    [ObservableProperty] private bool _bookmarkCaptureDisplay = true;
+    [ObservableProperty] private bool _bookmarkCaptureCurrentPage = true;
+    [ObservableProperty] private bool _bookmarkSelectedVisualsOnly;
     public bool FilterNeedsValue => Labels.OperatorNeedsValue(SelectedOperator.Value);
 
     [ObservableProperty]
@@ -481,6 +485,22 @@ public sealed partial class ReportViewModel : ViewModelBase
             SelectPage(page);
     }
 
+    public async Task NavigateFromButtonAsync(string? name)
+    {
+        var page = Pages.FirstOrDefault(p => string.Equals(p.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (page is null)
+        {
+            await _dialogs.ShowMessageAsync("Переход на страницу", "Страница не найдена. Проверьте действие кнопки.");
+            return;
+        }
+        if (page == SelectedPage)
+        {
+            await _dialogs.ShowMessageAsync("Текущая страница", $"Страница «{page.Name}» уже выбрана.");
+            return;
+        }
+        SelectPage(page);
+    }
+
     public void ApplyBookmarkByName(string? name)
     {
         var item = Bookmarks.FirstOrDefault(b => string.Equals(b.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -698,7 +718,7 @@ public sealed partial class ReportViewModel : ViewModelBase
 
         foreach (var page in list)
         {
-            Pages.Add(new ReportPageItem(page.Name, SelectPage)
+            Pages.Add(new ReportPageItem(page.Name, p => NavigateFromButtonAsync(p.Name))
             {
                 Visuals = page.Visuals.Select(CloneVisual).ToList(),
                 Filters = page.Filters.Select(CloneFilter).ToList(),
@@ -717,7 +737,7 @@ public sealed partial class ReportViewModel : ViewModelBase
     {
         if (Pages.Count > 0)
             return;
-        var page = new ReportPageItem("Страница 1", SelectPage);
+        var page = new ReportPageItem("Страница 1", p => NavigateFromButtonAsync(p.Name));
         Pages.Add(page);
         SelectedPage = page;
         page.IsSelected = true;
@@ -773,7 +793,7 @@ public sealed partial class ReportViewModel : ViewModelBase
     {
         FlushSelectedPage();
         var name = $"Страница {Pages.Count + 1}";
-        var page = new ReportPageItem(name, SelectPage);
+        var page = new ReportPageItem(name, p => NavigateFromButtonAsync(p.Name));
         Pages.Add(page);
         OnPropertyChanged(nameof(CanDeletePage));
         SelectPage(page);
@@ -827,26 +847,81 @@ public sealed partial class ReportViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(name))
             return;
 
-        var slicers = Pages.SelectMany(p => p.Visuals)
-            .Where(v => v.Kind == VisualKind.Slicer && v.SelectedValues.Count > 0)
-            .Select(v => new SlicerBookmarkState { VisualId = v.Id, SelectedValues = [..v.SelectedValues] })
-            .ToList();
-
+        if (Bookmarks.Any(b => b.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)))
+        {
+            await _dialogs.ShowMessageAsync("Закладка", "Закладка с таким названием уже существует.");
+            return;
+        }
         var bookmark = new ReportBookmark
         {
             Name = name.Trim(),
-            PageName = SelectedPage?.Name,
-            Slicers = slicers,
+            CaptureData = BookmarkCaptureData,
+            CaptureDisplay = BookmarkCaptureDisplay,
+            CaptureCurrentPage = BookmarkCaptureCurrentPage,
+            SelectedVisualsOnly = BookmarkSelectedVisualsOnly,
         };
-        Bookmarks.Add(new ReportBookmarkItem(bookmark, ApplyBookmark, RemoveBookmark));
+        if (!CaptureBookmarkState(bookmark))
+        {
+            await _dialogs.ShowMessageAsync("Закладка", "Отметьте объекты в панели «Объекты страницы» или выключите «Только отмеченные объекты».");
+            return;
+        }
+        Bookmarks.Add(BookmarkItem(bookmark));
         OnPropertyChanged(nameof(HasBookmarks));
+    }
+
+    private ReportBookmarkItem BookmarkItem(ReportBookmark bookmark) =>
+        new(bookmark, ApplyBookmark, RemoveBookmark, UpdateBookmarkAsync, RenameBookmarkAsync);
+
+    private bool CaptureBookmarkState(ReportBookmark bookmark)
+    {
+        FlushSelectedPage();
+        var targets = Visuals.Where(v => !bookmark.SelectedVisualsOnly || v.IsBookmarkTarget).ToList();
+        if (bookmark.SelectedVisualsOnly && targets.Count == 0)
+            targets = Visuals.Where(v => bookmark.VisualIds?.Contains(v.Definition.Id) == true).ToList();
+        if (bookmark.SelectedVisualsOnly && targets.Count == 0)
+            return false;
+        bookmark.PageName = SelectedPage?.Name;
+        bookmark.VisualIds = targets.Select(v => v.Definition.Id).ToList();
+        bookmark.Visuals = targets.Select(v => new BookmarkVisualState { VisualId = v.Definition.Id, IsVisible = v.IsVisible }).ToList();
+        bookmark.Slicers = targets.Where(v => v.Kind == VisualKind.Slicer).Select(v => new SlicerBookmarkState
+        { VisualId = v.Definition.Id, SelectedValues = [..v.Definition.SelectedValues] }).ToList();
+        // Page filters are page-wide and must not overwrite unrelated objects in selected-only bookmarks.
+        bookmark.PageFilters = bookmark.SelectedVisualsOnly ? null : GetFilterDefinitions().Select(CloneFilter).ToList();
+        return true;
+    }
+
+    private async Task UpdateBookmarkAsync(ReportBookmarkItem item)
+    {
+        if (!CaptureBookmarkState(item.Bookmark))
+            await _dialogs.ShowMessageAsync("Обновить закладку", "Нет отмеченных объектов на текущей странице.");
+        item.NotifyChanged();
+    }
+
+    private async Task RenameBookmarkAsync(ReportBookmarkItem item)
+    {
+        var name = await _dialogs.PromptAsync("Переименовать закладку", "Название закладки", item.Name);
+        if (string.IsNullOrWhiteSpace(name) || name.Trim() == item.Name) return;
+        name = name.Trim();
+        if (Bookmarks.Any(b => b != item && b.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+        {
+            await _dialogs.ShowMessageAsync("Закладка", "Закладка с таким названием уже существует.");
+            return;
+        }
+        FlushSelectedPage();
+        var old = item.Name;
+        foreach (var visual in Pages.SelectMany(p => p.Visuals).Concat(Visuals.Select(v => v.Definition)))
+            if (visual.Action == DesignAction.ApplyBookmark && visual.ActionTarget == old) visual.ActionTarget = name;
+        foreach (var visual in Visuals.Where(v => v.Action.Value == DesignAction.ApplyBookmark && v.ActionTarget == old))
+            visual.ActionTarget = name;
+        item.Bookmark.Name = name;
+        item.NotifyChanged();
     }
 
     private void ApplyBookmark(ReportBookmarkItem item)
     {
         FlushSelectedPage();
         var bookmark = item.Bookmark;
-        if (bookmark.PageName is { } pageName)
+        if (bookmark.CaptureCurrentPage && bookmark.PageName is { } pageName)
         {
             var page = Pages.FirstOrDefault(p => string.Equals(p.Name, pageName, StringComparison.OrdinalIgnoreCase));
             if (page is not null && page != SelectedPage)
@@ -854,13 +929,20 @@ public sealed partial class ReportViewModel : ViewModelBase
         }
 
         var states = bookmark.Slicers.ToDictionary(s => s.VisualId, s => s.SelectedValues, StringComparer.OrdinalIgnoreCase);
+        var display = bookmark.Visuals.ToDictionary(v => v.VisualId, v => v.IsVisible, StringComparer.OrdinalIgnoreCase);
         foreach (var page in Pages)
         {
-            foreach (var visual in page.Visuals.Where(v => v.Kind == VisualKind.Slicer))
+            if (bookmark.CaptureData && bookmark.PageFilters is not null && page.Name == bookmark.PageName)
+                page.Filters = bookmark.PageFilters.Select(CloneFilter).ToList();
+            foreach (var visual in page.Visuals)
             {
-                visual.SelectedValues.Clear();
-                if (states.TryGetValue(visual.Id, out var values))
-                    visual.SelectedValues.AddRange(values);
+                if (bookmark.CaptureDisplay && display.TryGetValue(visual.Id, out var visible)) visual.IsVisible = visible;
+                if (bookmark.CaptureData && visual.Kind == VisualKind.Slicer &&
+                    (bookmark.VisualIds is null || bookmark.VisualIds.Contains(visual.Id)))
+                {
+                    visual.SelectedValues.Clear();
+                    if (states.TryGetValue(visual.Id, out var values)) visual.SelectedValues.AddRange(values);
+                }
             }
         }
 
@@ -884,6 +966,13 @@ public sealed partial class ReportViewModel : ViewModelBase
         {
             Name = b.Bookmark.Name,
             PageName = b.Bookmark.PageName,
+            CaptureData = b.Bookmark.CaptureData,
+            CaptureDisplay = b.Bookmark.CaptureDisplay,
+            CaptureCurrentPage = b.Bookmark.CaptureCurrentPage,
+            SelectedVisualsOnly = b.Bookmark.SelectedVisualsOnly,
+            VisualIds = b.Bookmark.VisualIds is null ? null : [..b.Bookmark.VisualIds],
+            Visuals = b.Bookmark.Visuals.Select(v => new BookmarkVisualState { VisualId = v.VisualId, IsVisible = v.IsVisible }).ToList(),
+            PageFilters = b.Bookmark.PageFilters?.Select(CloneFilter).ToList(),
             Slicers = b.Bookmark.Slicers.Select(s => new SlicerBookmarkState
             {
                 VisualId = s.VisualId,
@@ -895,7 +984,7 @@ public sealed partial class ReportViewModel : ViewModelBase
     {
         Bookmarks.Clear();
         foreach (var bookmark in bookmarks)
-            Bookmarks.Add(new ReportBookmarkItem(bookmark, ApplyBookmark, RemoveBookmark));
+            Bookmarks.Add(BookmarkItem(bookmark));
         OnPropertyChanged(nameof(HasBookmarks));
     }
 

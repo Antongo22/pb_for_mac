@@ -47,6 +47,7 @@ public sealed class VisualDefinition
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public VisualKind Kind { get; set; }
     public string Title { get; set; } = "";
+    public bool IsVisible { get; set; } = true;
     public string? Table { get; set; }
 
     /// <summary>Поле оси/категории (для точечной диаграммы — ось X; для матрицы — строки).</summary>
@@ -103,6 +104,7 @@ public sealed class VisualDefinition
         Id = Id,
         Kind = Kind,
         Title = Title,
+        IsVisible = IsVisible,
         Table = Table,
         CategoryField = CategoryField,
         ColumnField = ColumnField,

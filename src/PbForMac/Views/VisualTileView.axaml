@@ -3,7 +3,7 @@
              xmlns:vis="using:PbForMac.ViewModels.Visuals"
              x:Class="PbForMac.Views.VisualTileView"
              x:DataType="vis:VisualViewModel"
-             Width="{Binding Width}" Height="{Binding Height}">
+             Width="{Binding Width}" Height="{Binding Height}" IsVisible="{Binding IsVisible}">
 
   <Border Classes="tile" Classes.selected="{Binding IsSelected}"
           Background="{Binding EffectiveFill, Converter={StaticResource HexBrush}, ConverterParameter=PageBrush}"

@@ -24,6 +24,7 @@ public abstract partial class VisualViewModel : ViewModelBase
         Owner = owner;
         _loading = true;
         _title = definition.Title;
+        _isVisible = definition.IsVisible;
         _x = definition.X;
         _y = definition.Y;
         _width = definition.Width;
@@ -68,6 +69,14 @@ public abstract partial class VisualViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DisplayTitle))]
     private string _title;
+
+    [ObservableProperty]
+    private bool _isVisible = true;
+
+    [ObservableProperty]
+    private bool _isBookmarkTarget;
+
+    partial void OnIsVisibleChanged(bool value) => Definition.IsVisible = value;
 
     [ObservableProperty]
     private double _x;

@@ -19,7 +19,7 @@ public sealed class ReportPage
 /// <summary>Файл отчёта (*.pbm): источники, шаги преобразований, визуалы и фильтры.</summary>
 public sealed class ReportDefinition
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     public int Version { get; set; } = CurrentVersion;
     public List<DataSourceDefinition> Sources { get; set; } = [];
@@ -50,6 +50,20 @@ public sealed class ReportBookmark
     public string Name { get; set; } = "";
     public string? PageName { get; set; }
     public List<SlicerBookmarkState> Slicers { get; set; } = [];
+    public bool CaptureData { get; set; } = true;
+    public bool CaptureDisplay { get; set; } = true;
+    public bool CaptureCurrentPage { get; set; } = true;
+    public bool SelectedVisualsOnly { get; set; }
+    // null keeps the legacy v2 behaviour (all slicers on all pages).
+    public List<string>? VisualIds { get; set; }
+    public List<BookmarkVisualState> Visuals { get; set; } = [];
+    public List<FilterDefinition>? PageFilters { get; set; }
+}
+
+public sealed class BookmarkVisualState
+{
+    public string VisualId { get; set; } = "";
+    public bool IsVisible { get; set; } = true;
 }
 
 /// <summary>Состояние одного среза в закладке.</summary>

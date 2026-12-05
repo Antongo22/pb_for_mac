@@ -24,12 +24,12 @@ public sealed partial class DesignVisualViewModel : VisualViewModel
     }
 
     [RelayCommand]
-    private void Invoke()
+    private async Task InvokeAsync()
     {
         switch (Action.Value)
         {
             case DesignAction.GoToPage:
-                Owner.GoToPage(ActionTarget);
+                await Owner.NavigateFromButtonAsync(ActionTarget);
                 break;
             case DesignAction.ApplyBookmark:
                 Owner.ApplyBookmarkByName(ActionTarget);

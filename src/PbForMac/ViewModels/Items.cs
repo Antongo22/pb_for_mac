@@ -231,13 +231,13 @@ public sealed class RelationshipItemViewModel(
 /// <summary>Вкладка страницы отчёта.</summary>
 public sealed partial class ReportPageItem : ObservableObject
 {
-    public ReportPageItem(string name, Action<ReportPageItem> select)
+    public ReportPageItem(string name, Func<ReportPageItem, Task> select)
     {
         _name = name;
         _select = select;
     }
 
-    private readonly Action<ReportPageItem> _select;
+    private readonly Func<ReportPageItem, Task> _select;
 
     [ObservableProperty]
     private string _name;
@@ -253,7 +253,7 @@ public sealed partial class ReportPageItem : ObservableObject
     public double GridStep { get; set; } = 10;
     public double Gap { get; set; } = 20;
 
-    public void Select() => _select(this);
+    public Task Select() => _select(this);
 }
 
 /// <summary>Мера в списке на вкладке «Модель».</summary>
@@ -271,14 +271,19 @@ public sealed class MeasureItemViewModel(
 }
 
 /// <summary>Закладка в списке отчёта.</summary>
-public sealed class ReportBookmarkItem(ReportBookmark bookmark, Action<ReportBookmarkItem> apply, Action<ReportBookmarkItem> remove)
+public sealed class ReportBookmarkItem(ReportBookmark bookmark, Action<ReportBookmarkItem> apply,
+    Action<ReportBookmarkItem> remove, Func<ReportBookmarkItem, Task> update, Func<ReportBookmarkItem, Task> rename) : ObservableObject
 {
     public ReportBookmark Bookmark { get; } = bookmark;
     public string Name => Bookmark.Name;
-    public string Details => Bookmark.PageName is { } page
-        ? $"{page} · срезов: {Bookmark.Slicers.Count}"
-        : $"срезов: {Bookmark.Slicers.Count}";
+    public string Details => $"{Bookmark.PageName} · объектов: {Bookmark.VisualIds?.Count ?? Bookmark.Slicers.Count}";
+    public bool CaptureData { get => Bookmark.CaptureData; set { Bookmark.CaptureData = value; OnPropertyChanged(); } }
+    public bool CaptureDisplay { get => Bookmark.CaptureDisplay; set { Bookmark.CaptureDisplay = value; OnPropertyChanged(); } }
+    public bool CaptureCurrentPage { get => Bookmark.CaptureCurrentPage; set { Bookmark.CaptureCurrentPage = value; OnPropertyChanged(); } }
+    public void NotifyChanged() { OnPropertyChanged(nameof(Name)); OnPropertyChanged(nameof(Details)); }
 
     public void Apply() => apply(this);
     public void Remove() => remove(this);
+    public Task Update() => update(this);
+    public Task Rename() => rename(this);
 }

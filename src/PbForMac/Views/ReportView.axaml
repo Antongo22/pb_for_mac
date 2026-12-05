@@ -442,6 +442,29 @@
           </Grid>
           <TextBlock Classes="hint" Margin="0,4,0,0" Text="Поле — отступ от края. Сетка — шаг при перетаскивании." />
 
+          <!-- Объекты доступны здесь, даже когда скрыты на холсте. -->
+          <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,14,0,10" />
+          <Expander Header="Объекты страницы" IsExpanded="True" HorizontalAlignment="Stretch">
+            <StackPanel>
+              <TextBlock Classes="hint" Text="Слева — видимость. Справа — включить объект в выбранную область закладки." TextWrapping="Wrap" />
+              <ScrollViewer MaxHeight="240">
+                <ItemsControl ItemsSource="{Binding Visuals}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vis:VisualViewModel">
+                      <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2">
+                        <CheckBox IsChecked="{Binding IsVisible}" ToolTip.Tip="Показывать объект" />
+                        <Button Grid.Column="1" Classes="flat" Command="{Binding Select}" HorizontalContentAlignment="Left" Padding="4,2">
+                          <TextBlock Text="{Binding DisplayTitle}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayTitle}" FontSize="11" />
+                        </Button>
+                        <CheckBox Grid.Column="2" IsChecked="{Binding IsBookmarkTarget}" ToolTip.Tip="Объект для закладки с выбранной областью" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </StackPanel>
+          </Expander>
+
           <!-- Закладки -->
           <Rectangle Height="1" Fill="{DynamicResource DividerBrush}" Margin="0,14,0,10" />
           <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
@@ -449,15 +472,21 @@
             <Button Grid.Column="1" Classes="flat" Padding="6,2" Command="{Binding ResetSlicersCommand}"
                     ToolTip.Tip="Сбросить все срезы" FontSize="11" Content="Сбросить срезы" />
             <Button Grid.Column="2" Classes="flat" Padding="6,2" Command="{Binding AddBookmarkCommand}"
-                    ToolTip.Tip="Сохранить текущие срезы" FontSize="11" Content="+ Закладка" />
+                    ToolTip.Tip="Сохранить состояние страницы" FontSize="11" Content="+ Закладка" />
           </Grid>
+          <WrapPanel>
+            <CheckBox Content="Данные" IsChecked="{Binding BookmarkCaptureData}" Margin="0,0,8,0" />
+            <CheckBox Content="Отображение" IsChecked="{Binding BookmarkCaptureDisplay}" />
+            <CheckBox Content="Текущая страница" IsChecked="{Binding BookmarkCaptureCurrentPage}" />
+          </WrapPanel>
+          <CheckBox Content="Только отмеченные объекты" IsChecked="{Binding BookmarkSelectedVisualsOnly}" />
           <TextBlock Classes="hint" IsVisible="{Binding !HasBookmarks}"
-                     Text="Закладка сохраняет выбранные срезы и активную страницу." />
+                     Text="Для открытия панели закладкой оставьте «Отображение», а «Данные» выключите — выбранные фильтры сохранятся." TextWrapping="Wrap" />
           <ItemsControl ItemsSource="{Binding Bookmarks}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ReportBookmarkItem">
                 <Border Classes="chip" HorizontalAlignment="Stretch" CornerRadius="4" Margin="0,0,0,4">
-                  <Grid ColumnDefinitions="*,Auto,Auto">
+                  <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
                     <StackPanel>
                       <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" />
                       <TextBlock Text="{Binding Details}" FontSize="10" Foreground="{DynamicResource SubtleTextBrush}" />
@@ -467,6 +496,17 @@
                     <Button Grid.Column="2" Classes="icon" Command="{Binding Remove}" ToolTip.Tip="Удалить закладку">
                       <PathIcon Data="{StaticResource IconClose}" />
                     </Button>
+                    <Expander Grid.Row="1" Grid.ColumnSpan="3" Header="Настройки" HorizontalAlignment="Stretch">
+                      <StackPanel>
+                        <CheckBox Content="Данные (срезы и фильтры)" IsChecked="{Binding CaptureData}" />
+                        <CheckBox Content="Отображение (видимость)" IsChecked="{Binding CaptureDisplay}" />
+                        <CheckBox Content="Текущая страница" IsChecked="{Binding CaptureCurrentPage}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <Button Content="Обновить" Classes="flat" Command="{Binding Update}" />
+                          <Button Content="Переименовать" Classes="flat" Command="{Binding Rename}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Expander>
                   </Grid>
                 </Border>
               </DataTemplate>
